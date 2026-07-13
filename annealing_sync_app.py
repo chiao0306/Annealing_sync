@@ -134,7 +134,8 @@ if search_id:
 # 系統維護：還原與刪除區塊
 # ==========================================
 
-# 1. 定義確認彈出視窗的 UI 與執行邏輯 (支援區間與指定單頁)@st.dialog("⚠️ 刪除最終確認")
+# 1. 定義確認彈出視窗的 UI 與執行邏輯 (支援區間與指定單頁)
+@st.dialog("⚠️ 刪除最終確認")
 def confirm_deletion_dialog(bad_sheets, target_last_sheet=None):
     if target_last_sheet is not None:
         st.error(f"即將從所有紀錄中移除分頁區間：**{min(bad_sheets)} 到 {max(bad_sheets)}**")
