@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>退火紀錄增量同步工具</title>
   <meta
     name="description"
@@ -32,25 +33,35 @@
         </div>
       </div>
 
-      <div class="progress-card" aria-live="polite">
-        <div class="progress-meta">
-          <span class="progress-label">目前系統最新進度 (last_sheet)</span>
-          <span id="header-last-sheet" class="progress-value mono">--</span>
+      <div class="header-controls">
+        <div class="progress-card" aria-live="polite">
+          <div class="progress-meta">
+            <span class="progress-label">目前系統最新進度 (last_sheet)</span>
+            <span id="header-last-sheet" class="progress-value mono">--</span>
+          </div>
+          <button
+            id="refresh-status-btn"
+            type="button"
+            class="icon-btn"
+            title="重新讀取系統進度"
+            aria-label="重新讀取系統進度"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
         </div>
-        <button
-          id="refresh-status-btn"
-          type="button"
-          class="icon-btn"
-          title="重新讀取系統進度"
-          aria-label="重新讀取系統進度"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-            <path d="M16 16h5v5" />
+        <a href="/auth/logout" class="btn btn-secondary logout-btn" title="登出系統" aria-label="登出系統">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
           </svg>
-        </button>
+          登出
+        </a>
       </div>
     </header>
 
