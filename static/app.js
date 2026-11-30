@@ -112,6 +112,10 @@
 
   async function apiRequest(url, options = {}) {
     const response = await fetch(url, options);
+    if (response.status === 401) {
+      window.location.reload();
+      throw new Error("登入已逾時，正在導回驗證頁面...");
+    }
     let data = null;
     try {
       data = await response.json();
