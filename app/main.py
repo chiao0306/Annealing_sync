@@ -299,6 +299,7 @@ def _render_login_html(error_msg: str = "") -> str:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f3ee" />
   <meta name="robots" content="noindex, nofollow" />
   <title>系統驗證 — 退火紀錄增量同步工具</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -307,9 +308,45 @@ def _render_login_html(error_msg: str = "") -> str:
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
+  <script>
+    (function () {{
+      try {{
+        var saved = localStorage.getItem("annealing-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#121316" : "#f5f3ee");
+      }} catch (e) {{}}
+    }})();
+  </script>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body class="login-body">
+  <button
+    id="theme-toggle-btn"
+    type="button"
+    class="utility-btn theme-toggle-btn login-theme-toggle"
+    title="切換深淺色模式"
+    aria-label="切換深淺色模式"
+    aria-pressed="false"
+  >
+    <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+    <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" />
+      <path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" />
+      <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
+    <span id="theme-toggle-label">深色</span>
+  </button>
   <main class="login-card">
     <div class="login-brand">
       <div class="brand-mark login-brand-mark" aria-hidden="true">
@@ -336,6 +373,58 @@ def _render_login_html(error_msg: str = "") -> str:
       <button type="submit" class="btn btn-primary login-submit-btn">解鎖進入</button>
     </form>
   </main>
+  <script>
+    (function () {{
+      var key = "annealing-theme";
+      var btn = document.getElementById("theme-toggle-btn");
+      var label = document.getElementById("theme-toggle-label");
+      var meta = document.querySelector('meta[name="theme-color"]');
+      var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+      function getSaved() {{
+        try {{
+          var v = localStorage.getItem(key);
+          return v === "dark" || v === "light" ? v : null;
+        }} catch (e) {{
+          return null;
+        }}
+      }}
+
+      function apply(theme, persist) {{
+        var resolved = theme === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = resolved;
+        if (meta) meta.setAttribute("content", resolved === "dark" ? "#121316" : "#f5f3ee");
+        if (btn) {{
+          var isDark = resolved === "dark";
+          var text = isDark ? "切換為淺色模式" : "切換為深色模式";
+          btn.setAttribute("aria-pressed", String(isDark));
+          btn.setAttribute("aria-label", text);
+          btn.setAttribute("title", text);
+        }}
+        if (label) label.textContent = resolved === "dark" ? "淺色" : "深色";
+        if (persist) {{
+          try {{ localStorage.setItem(key, resolved); }} catch (e) {{}}
+        }}
+      }}
+
+      apply(getSaved() || (mq && mq.matches ? "dark" : "light"), false);
+
+      if (btn) {{
+        btn.addEventListener("click", function () {{
+          var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+          apply(next, true);
+        }});
+      }}
+
+      if (mq) {{
+        var onChange = function (e) {{
+          if (!getSaved()) apply(e.matches ? "dark" : "light", false);
+        }};
+        if (typeof mq.addEventListener === "function") mq.addEventListener("change", onChange);
+        else if (typeof mq.addListener === "function") mq.addListener(onChange);
+      }}
+    }})();
+  </script>
 </body>
 </html>"""
 

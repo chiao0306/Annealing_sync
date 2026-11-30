@@ -19,6 +19,9 @@
   // DOM References
   // =========================================================================
   const el = {
+    themeToggleBtn: document.getElementById("theme-toggle-btn"),
+    themeToggleLabel: document.getElementById("theme-toggle-label"),
+    themeColorMeta: document.querySelector('meta[name="theme-color"]'),
     headerLastSheet: document.getElementById("header-last-sheet"),
     maintenanceLastSheet: document.getElementById("maintenance-last-sheet"),
     refreshStatusBtn: document.getElementById("refresh-status-btn"),
@@ -141,6 +144,92 @@
       !state.adminUnlocked || !el.rollbackRangeInput.value.trim();
     el.specificDeleteBtn.disabled =
       !state.adminUnlocked || !el.specificSheetsInput.value.trim();
+  }
+
+  // =========================================================================
+  // Theme Management (Light / Dark Mode)
+  // =========================================================================
+  const THEME_STORAGE_KEY = "annealing-theme";
+  const THEME_COLOR_LIGHT = "#f5f3ee";
+  const THEME_COLOR_DARK = "#121316";
+  const darkMediaQuery =
+    window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function getSavedTheme() {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === "dark" || saved === "light" ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function getEffectiveTheme() {
+    const saved = getSavedTheme();
+    if (saved) return saved;
+    return darkMediaQuery && darkMediaQuery.matches ? "dark" : "light";
+  }
+
+  function applyTheme(theme, persist = false) {
+    const resolved = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = resolved;
+
+    if (el.themeColorMeta) {
+      el.themeColorMeta.setAttribute(
+        "content",
+        resolved === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT
+      );
+    }
+
+    if (el.themeToggleBtn) {
+      const isDark = resolved === "dark";
+      const nextActionLabel = isDark ? "切換為淺色模式" : "切換為深色模式";
+      el.themeToggleBtn.setAttribute("aria-pressed", String(isDark));
+      el.themeToggleBtn.setAttribute("aria-label", nextActionLabel);
+      el.themeToggleBtn.setAttribute("title", nextActionLabel);
+    }
+
+    if (el.themeToggleLabel) {
+      el.themeToggleLabel.textContent = resolved === "dark" ? "淺色" : "深色";
+    }
+
+    if (persist) {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, resolved);
+      } catch {
+        // Ignore storage errors (e.g., private browsing restrictions)
+      }
+    }
+  }
+
+  function initTheme() {
+    applyTheme(getEffectiveTheme(), false);
+
+    if (el.themeToggleBtn) {
+      el.themeToggleBtn.addEventListener("click", () => {
+        const current = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+        applyTheme(current === "dark" ? "light" : "dark", true);
+      });
+    }
+
+    if (darkMediaQuery) {
+      const handleSystemChange = (event) => {
+        if (!getSavedTheme()) {
+          applyTheme(event.matches ? "dark" : "light", false);
+        }
+      };
+      if (typeof darkMediaQuery.addEventListener === "function") {
+        darkMediaQuery.addEventListener("change", handleSystemChange);
+      } else if (typeof darkMediaQuery.addListener === "function") {
+        darkMediaQuery.addListener(handleSystemChange);
+      }
+    }
+
+    window.addEventListener("storage", (event) => {
+      if (event.key === THEME_STORAGE_KEY) {
+        applyTheme(getEffectiveTheme(), false);
+      }
+    });
   }
 
   // =========================================================================
@@ -655,5 +744,6 @@
   });
 
   // Initial boot
+  initTheme();
   loadStatus(false);
 })();
