@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>退火紀錄增量同步工具</title>
+  <meta
+    name="description"
+    content="退火明細表 Excel 增量同步至 Firebase Firestore、退火編號反查與分頁資料維護工具。"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Header -->
+    <header class="site-header">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>退火紀錄增量同步工具</h1>
+          <p class="brand-subtitle">Excel 明細增量匯入、退火編號反查與分頁資料維護</p>
+        </div>
+      </div>
+
+      <div class="progress-card" aria-live="polite">
+        <div class="progress-meta">
+          <span class="progress-label">目前系統最新進度 (last_sheet)</span>
+          <span id="header-last-sheet" class="progress-value mono">--</span>
+        </div>
+        <button
+          id="refresh-status-btn"
+          type="button"
+          class="icon-btn"
+          title="重新讀取系統進度"
+          aria-label="重新讀取系統進度"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Global connection error banner -->
+      <div id="global-error-banner" class="banner banner-danger hidden" role="alert"></div>
+
+      <!-- Section 1: Upload & Incremental Sync -->
+      <section class="section-card" aria-labelledby="upload-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="upload-heading" class="section-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              上傳退火明細表並執行增量同步
+            </h2>
+            <p class="section-desc">僅會解析大於目前進度的純數字分頁，確認預覽無誤後再寫入 Firebase。</p>
+          </div>
+        </div>
+
+        <div id="dropzone" class="dropzone">
+          <input
+            id="excel-file-input"
+            type="file"
+            accept=".xlsx,.xlsm"
+            aria-label="上傳退火明細表 Excel 檔案"
+          />
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+              <polyline points="14 2 14 8 20 8" />
+              <path d="M8 13h2" />
+              <path d="M8 17h2" />
+              <path d="M14 13h2" />
+              <path d="M14 17h2" />
+            </svg>
+          </div>
+          <p class="dropzone-primary">拖曳檔案到此處，或 <span>選擇 Excel 檔案</span></p>
+          <p class="dropzone-hint">支援格式：.xlsx、.xlsm</p>
+        </div>
+
+        <div id="selected-file-bar" class="file-bar hidden">
+          <div class="file-info">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <span id="selected-file-name" class="file-name"></span>
+            <span id="selected-file-size" class="file-size mono"></span>
+          </div>
+          <button id="clear-file-btn" type="button" class="btn btn-ghost">清除檔案</button>
+        </div>
+
+        <div id="parse-loading" class="loading-inline hidden" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>正在解析 Excel 分頁資料，請稍候...</span>
+        </div>
+
+        <div id="upload-message" class="banner hidden" role="status"></div>
+
+        <!-- Preview Panel -->
+        <div id="preview-panel" class="preview-panel hidden">
+          <div class="preview-summary">
+            <div class="stat-box">
+              <span class="stat-label">新增分頁數</span>
+              <span id="stat-new-sheets" class="stat-value mono">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">待寫入紀錄筆數</span>
+              <span id="stat-total-updates" class="stat-value mono">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">同步後目標進度</span>
+              <span id="stat-target-sheet" class="stat-value mono">0</span>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>新增分頁</th>
+                  <th>抓取筆數</th>
+                  <th>編號預覽 (前 5 筆)</th>
+                </tr>
+              </thead>
+              <tbody id="preview-table-body"></tbody>
+            </table>
+          </div>
+
+          <div id="sync-warning-banner" class="banner banner-warning">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span id="sync-warning-text"></span>
+          </div>
+
+          <div class="action-row">
+            <button id="cancel-preview-btn" type="button" class="btn btn-secondary">取消</button>
+            <button id="confirm-sync-btn" type="button" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+              確認無誤，執行增量同步
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Verify & Reverse Lookup -->
+      <section class="section-card" aria-labelledby="search-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="search-heading" class="section-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              驗證與查詢：反查退火紀錄
+            </h2>
+            <p class="section-desc">輸入退火編號，即可快速確認該編號被記錄在哪些分頁中。</p>
+          </div>
+        </div>
+
+        <form id="search-form" class="field-group">
+          <label for="search-id-input" class="field-label">退火編號 (例如：A123_45)</label>
+          <div class="input-row">
+            <input
+              id="search-id-input"
+              type="text"
+              class="text-input mono"
+              placeholder="請輸入編號，按下 Enter 查詢..."
+              autocomplete="off"
+            />
+            <button id="search-submit-btn" type="submit" class="btn btn-primary">查詢編號</button>
+          </div>
+        </form>
+
+        <div id="search-loading" class="loading-inline hidden" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>查詢 Firebase 中...</span>
+        </div>
+
+        <div id="search-result" class="search-result hidden" aria-live="polite"></div>
+      </section>
+
+      <!-- Section 3: System Maintenance -->
+      <section class="section-card" aria-labelledby="maintenance-heading">
+        <button
+          id="maintenance-toggle-btn"
+          type="button"
+          class="disclosure-toggle"
+          aria-expanded="false"
+          aria-controls="maintenance-body"
+        >
+          <div>
+            <h2 id="maintenance-heading" class="section-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+              系統維護：刪除特定分頁資料
+            </h2>
+            <p class="section-desc">展開後可透過管理員密碼解鎖區間退回或指定分頁抽除功能。</p>
+          </div>
+          <span class="disclosure-chevron" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </span>
+        </button>
+
+        <div id="delete-result-banner" class="banner banner-success hidden" role="status"></div>
+
+        <div id="maintenance-body" class="maintenance-body hidden">
+          <div class="banner banner-warning" style="margin-top: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <div>
+              <strong>危險操作</strong>：將從資料庫中抽除指定分頁資料。目前系統最新進度 (last_sheet) 為
+              <strong id="maintenance-last-sheet" class="mono">--</strong>。
+            </div>
+          </div>
+
+          <div class="auth-box">
+            <form id="admin-auth-form" class="field-group">
+              <label for="admin-password-input" class="field-label">管理員密碼解鎖</label>
+              <div class="input-row">
+                <input
+                  id="admin-password-input"
+                  type="password"
+                  class="text-input"
+                  placeholder="請輸入管理員密碼..."
+                  autocomplete="current-password"
+                />
+                <button id="admin-verify-btn" type="submit" class="btn btn-secondary">驗證解鎖</button>
+              </div>
+            </form>
+            <div id="admin-auth-status" class="banner hidden" role="status"></div>
+          </div>
+
+          <!-- Deletion Mode Tabs -->
+          <div class="tabs">
+            <div class="tab-list" role="tablist" aria-label="刪除模式">
+              <button
+                id="tab-range-btn"
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panel-range"
+              >
+                區間刪除 (會退回進度)
+              </button>
+              <button
+                id="tab-specific-btn"
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-specific"
+              >
+                指定單頁 / 多頁刪除 (不改進度)
+              </button>
+            </div>
+
+            <!-- Tab 1: Range Delete -->
+            <div id="panel-range" class="tab-panel" role="tabpanel" aria-labelledby="tab-range-btn">
+              <div class="field-group">
+                <label for="rollback-range-input" class="field-label">刪除分頁區間 (例如 2100-2116)</label>
+                <div class="input-row">
+                  <input
+                    id="rollback-range-input"
+                    type="text"
+                    class="text-input mono"
+                    placeholder="開始-結束"
+                    autocomplete="off"
+                  />
+                  <button id="range-delete-btn" type="button" class="btn btn-danger" disabled>
+                    執行區間刪除
+                  </button>
+                </div>
+                <p class="helper-text">系統進度將會自動退回至起始分頁的前一頁。</p>
+              </div>
+            </div>
+
+            <!-- Tab 2: Specific Sheets Delete -->
+            <div id="panel-specific" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-specific-btn">
+              <div class="field-group">
+                <label for="specific-sheets-input" class="field-label">刪除指定分頁 (例如 2116 或 2116, 2118, 2120)</label>
+                <div class="input-row">
+                  <input
+                    id="specific-sheets-input"
+                    type="text"
+                    class="text-input mono"
+                    placeholder="輸入單頁號碼，多頁請用半形逗號隔開"
+                    autocomplete="off"
+                  />
+                  <button id="specific-delete-btn" type="button" class="btn btn-danger" disabled>
+                    執行指定單頁刪除
+                  </button>
+                </div>
+                <p class="helper-text">僅抽除指定分頁紀錄，系統進度 (last_sheet) 保持不變。</p>
+              </div>
+            </div>
+
+            <div id="delete-validation-error" class="banner banner-danger hidden" role="alert"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      Annealing Sync · Cloud Run Ready
+    </footer>
+  </div>
+
+  <!-- Confirmation Modal for Deletion -->
+  <div id="delete-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </div>
+        <h3 id="delete-modal-title" class="modal-title">刪除最終確認</h3>
+      </div>
+
+      <div class="modal-body">
+        <div id="modal-target-summary" class="banner banner-danger"></div>
+        <div id="modal-progress-summary" class="banner banner-warning"></div>
+        <p style="margin: 4px 0 0;">
+          <strong>注意：</strong>刪除後若該退火編號無其他分頁紀錄，將被徹底移除。此操作無法復原！
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <button id="modal-cancel-btn" type="button" class="btn btn-secondary">取消</button>
+        <button id="modal-confirm-delete-btn" type="button" class="btn btn-danger">
+          我已確認，執行刪除作業
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+services:
+  annealing-sync:
+    build: .
+    container_name: annealing-sync
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      PORT: "8080"
+    # 若本地使用 Service Account JSON 檔案，可取消下方註解並將檔案放於 ./secrets/firebase-key.json
+    # volumes:
+    #   - ./secrets/firebase-key.json:/app/secrets/firebase-key.json:ro
+    restart: unless-stopped

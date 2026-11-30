@@ -1,3 +1,8 @@
-firebase-admin
-openpyxl
-xlrd
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+python-dotenv>=1.0.1
+pandas>=2.2.0
+openpyxl>=3.1.5
+xlrd>=2.0.1
+firebase-admin>=6.6.0
